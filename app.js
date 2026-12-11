@@ -45,14 +45,17 @@ const NOUN_SET = new Set(NOMEN.map((w) => w.toLowerCase()));
 // ---------- Grenzwerte ----------
 const MIN_WORDS = 3;
 const MAX_WORDS = 10;
-// Aus dem Markup ablesen, damit eine zusaetzliche Ziffern-Schaltflaeche nicht
-// stillschweigend an der Entropieskala vorbeilaeuft.
-const MAX_DIGITS = Math.max(
-  ...Array.from(document.querySelectorAll("#digitSeg button"), (b) => Number(b.dataset.d))
-);
+// Aus dem Markup ablesen, damit ein laengeres Formatfeld nicht stillschweigend
+// an der Entropieskala vorbeilaeuft.
+const MAX_FORMAT_LEN = document.getElementById("fmtIn").maxLength;
+
+// Endung: # = Ziffer 0-9, % = Ziffer 1-9 (wie FakerPHP numerify()), ! = Sonderzeichen.
+// \ macht das naechste Zeichen zu festem Text, alles andere bleibt ohnehin fest.
+const PLACEHOLDERS = { "#": "0123456789", "%": "123456789", "!": "!#$%&*+=?@" };
+const FORMAT_RE = /\\(.)|[#%!]/gu;
 
 // ---------- Zustand ----------
-const state = { words: 5, sep: "-", useNum: true, digits: 2 };
+const state = { words: 5, sep: "-", fmt: "!##" };
 // Mehrere Vorschlaege auf einmal; der erste wird gross mit Kacheln gezeigt.
 const PHRASE_COUNT = 10;
 let phrases = [];
@@ -78,17 +81,18 @@ function randInt(max) {
   return x % max;
 }
 
-function randomDigits(count) {
-  let out = "";
-  for (let i = 0; i < count; i++) out += randInt(10);
-  return out;
+function randomSuffix() {
+  return state.fmt.replace(
+    FORMAT_RE,
+    (m, lit) => lit ?? PLACEHOLDERS[m][randInt(PLACEHOLDERS[m].length)]
+  );
 }
 
 // ---------- Generieren ----------
 function newPhrase() {
   const parts = [];
   for (let i = 0; i < state.words; i++) parts.push(POOL[randInt(POOL.length)]);
-  return { parts, number: state.useNum ? randomDigits(state.digits) : "" };
+  return { parts, number: randomSuffix() };
 }
 
 function roll() {
@@ -96,16 +100,14 @@ function roll() {
   render();
 }
 
-// Beim An-/Ausschalten oder Aendern der Ziffernzahl alle Zahlen neu wuerfeln.
+// Bei geaendertem Format nur die Endungen neu wuerfeln, die Woerter bleiben.
 function rerollNumbers() {
-  for (const p of phrases) p.number = state.useNum ? randomDigits(state.digits) : "";
+  for (const p of phrases) p.number = randomSuffix();
   render();
 }
 
 function phraseString(p = phrases[0]) {
-  let s = p.parts.join(state.sep);
-  if (state.useNum && p.number) s += state.sep + p.number;
-  return s;
+  return p.parts.join(state.sep) + p.number; // Endung ohne Trennzeichen
 }
 
 // ---------- Anzeige ----------
@@ -121,8 +123,7 @@ function render() {
     t.textContent = w;
     tiles.appendChild(t);
   });
-  if (state.useNum && current.number) {
-    if (state.sep) addSep(tiles);
+  if (current.number) {
     const t = document.createElement("span");
     t.className = "tile num";
     t.style.animationDelay = current.parts.length * 60 + "ms";
@@ -163,11 +164,13 @@ const BITS_PER_DIGIT = Math.log2(10);
 // Obergrenze der Skala: was die Bedienelemente ueberhaupt hergeben. Vorher stand
 // hier fest 110, das echte Maximum liegt aber darueber - die letzten Stufen
 // zeigten deshalb keinen Fortschritt mehr.
-const MAX_BITS = MAX_WORDS * BITS_PER_WORD + MAX_DIGITS * BITS_PER_DIGIT;
+// Kein Platzhalter hat mehr als 10 Zeichen, also hoechstens BITS_PER_DIGIT je Formatzeichen.
+const MAX_BITS = MAX_WORDS * BITS_PER_WORD + MAX_FORMAT_LEN * BITS_PER_DIGIT;
 
 function renderEntropy() {
   let bits = state.words * BITS_PER_WORD;
-  if (state.useNum) bits += state.digits * BITS_PER_DIGIT;
+  for (const [m, lit] of state.fmt.matchAll(FORMAT_RE))
+    if (!lit) bits += Math.log2(PLACEHOLDERS[m].length);
   const b = Math.round(bits * 10) / 10;
   document.getElementById("bitsVal").textContent = b.toLocaleString("de-DE");
 
@@ -340,23 +343,19 @@ document.getElementById("sepSeg").addEventListener("click", (e) => {
   render();
 });
 
-document.getElementById("numSwitch").addEventListener("click", (e) => {
-  state.useNum = !state.useNum;
-  e.currentTarget.setAttribute("aria-checked", String(state.useNum));
-  document.getElementById("numState").textContent = state.useNum ? "an" : "aus";
-  // Beim Ausschalten verwerfen, beim Einschalten frisch wuerfeln. Vorher wurde
-  // die Zahl nie geleert, wodurch die alte Bedingung nie zutraf und nach
-  // einem Aus/An-Zyklus wieder exakt dieselbe Zahl erschien.
+const fmtIn = document.getElementById("fmtIn");
+fmtIn.addEventListener("input", () => {
+  state.fmt = fmtIn.value;
+  for (const btn of document.querySelectorAll("#fmtSeg button"))
+    btn.setAttribute("aria-pressed", btn.dataset.fmt === state.fmt ? "true" : "false");
   rerollNumbers();
 });
 
-document.getElementById("digitSeg").addEventListener("click", (e) => {
+document.getElementById("fmtSeg").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
-  state.digits = Number(b.dataset.d);
-  for (const btn of e.currentTarget.querySelectorAll("button"))
-    btn.setAttribute("aria-pressed", btn === b ? "true" : "false");
-  rerollNumbers();
+  fmtIn.value = b.dataset.fmt;
+  fmtIn.dispatchEvent(new Event("input"));
 });
 
 // ---------- Start ----------

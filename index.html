@@ -272,30 +272,8 @@ h1 .cap{color:var(--gold)}
   min-width:1.6rem;
   text-align:center;
 }
-.switchrow{display:flex;align-items:center;gap:.7rem}
-.switch{
-  position:relative;
-  width:46px;height:26px;
-  background:rgba(243,238,225,.15);
-  border:1px solid rgba(243,238,225,.2);
-  border-radius:13px;
-  cursor:pointer;
-  transition:background .15s;
-  flex-shrink:0;
-}
-.switch::after{
-  content:"";
-  position:absolute;
-  top:2px;left:2px;
-  width:20px;height:20px;
-  background:var(--ivory);
-  border-radius:50%;
-  transition:transform .15s;
-}
-.switch[aria-checked="true"]{background:var(--sage-dim)}
-.switch[aria-checked="true"]::after{transform:translateX(20px)}
-.switch:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.switchrow span{font-size:.92rem;color:var(--ivory)}
+.ctl.wide{grid-column:1/-1}
+.fmt-in{font-family:var(--font-mono);font-size:.95rem;background:rgba(0,0,0,.28);color:var(--ivory);border:1px solid rgba(243,238,225,.2);border-radius:9px;padding:.45rem .7rem;width:9rem}
 
 /* ---------- Entropy ---------- */
 .entropy{
@@ -359,7 +337,7 @@ h1 .cap{color:var(--gold)}
 <header>
   <div class="die-mark">⚄</div>
   <h1><span class="cap">W</span>ürfelwörter</h1>
-  <p class="tagline">Merkbare deutsche Passphrasen – Nomen groß, Verben und Adjektive klein, Zahl am Ende. Alles wird lokal in deinem Browser gewürfelt, nichts verlässt diesen Rechner.</p>
+  <p class="tagline">Merkbare deutsche Passphrasen – Nomen groß, Verben und Adjektive klein, Sonderzeichen und Zahl am Ende. Alles wird lokal in deinem Browser gewürfelt, nichts verlässt diesen Rechner.</p>
 </header>
 
 <!-- Die Kacheln sind eine reine Darstellung derselben Phrase, die unten in
@@ -400,21 +378,16 @@ h1 .cap{color:var(--gold)}
       <button data-sep="" aria-pressed="false">keins</button>
     </div>
   </div>
-  <div class="ctl">
-    <span class="lbl">Zahl am Ende</span>
-    <div class="switchrow">
-      <button class="switch" id="numSwitch" role="switch" aria-checked="true" aria-label="Zahl am Ende anhängen"></button>
-      <span id="numState">an</span>
+  <div class="ctl wide">
+    <label for="fmtIn">Endung</label>
+    <div class="seg" role="group" aria-label="Vorlagen für die Endung" id="fmtSeg">
+      <input class="fmt-in" id="fmtIn" value="!##" maxlength="10" aria-describedby="fmtHint">
+      <button data-fmt="!##" aria-pressed="true">!##</button>
+      <button data-fmt="##!" aria-pressed="false">##!</button>
+      <button data-fmt="!####" aria-pressed="false">!####</button>
+      <button data-fmt="" aria-pressed="false">keine</button>
     </div>
-  </div>
-  <div class="ctl">
-    <span class="lbl" id="lblDigits">Ziffern</span>
-    <div class="seg" role="group" aria-labelledby="lblDigits" id="digitSeg">
-      <button data-d="1" aria-pressed="false">1</button>
-      <button data-d="2" aria-pressed="true">2</button>
-      <button data-d="3" aria-pressed="false">3</button>
-      <button data-d="4" aria-pressed="false">4</button>
-    </div>
+    <p class="ent-note" id="fmtHint"># Ziffer · % Ziffer 1–9 · ! Sonderzeichen (!#$%&amp;*+=?@) · \ macht das nächste Zeichen zu festem Text. Die Endung hängt ohne Trennzeichen am letzten Wort.</p>
   </div>
 </div>
 
