@@ -45,24 +45,18 @@ test("randInt lehnt max 0 ab", () => {
   assert.throws(() => app("randInt(0)"), { name: "RangeError" });
 });
 
-test("splitAtMax teilt am Limit in passenden und zu langen Teil", () => {
-  const app = loadApp();
-  assert.deepEqual([...app('splitAtMax("Adler-Bach!12", 10)')], ["Adler-Bach", "!12"]);
-  assert.deepEqual([...app('splitAtMax("Adler", 10)')], ["Adler", ""]);
-  // Emoji aus der Endung zaehlt als ein Zeichen und wird nicht zerteilt.
-  assert.deepEqual([...app('splitAtMax("ab\\u{1F600}c", 3)')], ["ab\u{1F600}", "c"]);
-});
-
 test("showPhrase nennt, wie viele Zeichen zu lang sind", () => {
   const app = loadApp();
-  const show = (max) =>
+  const show = (max, text) =>
     app(`(() => {
       state.maxLength = ${max};
       const n = { dataset: { over: "alt" }, append() {} };
-      showPhrase(n, "Adler");
+      showPhrase(n, ${JSON.stringify(text)});
       return n.dataset.over;
     })()`);
-  assert.equal(show(3), "2 Zeichen zu lang");
-  assert.equal(show(5), undefined);
-  assert.equal(show(0), undefined);
+  assert.equal(show(3, "Adler"), "2 Zeichen zu lang");
+  // Emoji aus der Endung zaehlt als ein Zeichen.
+  assert.equal(show(3, "ab\u{1F600}cd"), "2 Zeichen zu lang");
+  assert.equal(show(5, "Adler"), undefined);
+  assert.equal(show(0, "Adler"), undefined);
 });

@@ -119,38 +119,29 @@ function phraseString(phrase = phrases[0]) {
 }
 
 // ---------- Anzeige ----------
-// Zaehlt Codepoints, damit ein Emoji aus der Endung nicht zerteilt wird.
-function splitAtMax(text, max) {
-  const chars = [...text];
-  return [chars.slice(0, max).join(""), chars.slice(max).join("")];
-}
-
-// Mit Maximallaenge: Teil bis zur Grenze gruen, Rest rot. textContent bleibt
-// die ganze Phrase, Kopieren ist davon also nicht betroffen.
+// Mit Maximallaenge: Teil bis zur Grenze gruen, Rest rot. Die Anzahl kommt per
+// CSS ::after aus data-over, steht also nicht im textContent und wird nicht mitkopiert.
 function showPhrase(node, text) {
-  // Die Anzahl steht als data-over am Knoten und erscheint per CSS ::after -
-  // so landet sie nicht im textContent und damit nicht beim Kopieren.
   delete node.dataset.over;
   if (!state.maxLength) {
     node.textContent = text;
     return;
   }
+  // Codepoints, damit ein Emoji aus der Endung nicht zerteilt wird.
+  const chars = [...text];
+  const over = chars.slice(state.maxLength);
   node.textContent = "";
-  const [fit, over] = splitAtMax(text, state.maxLength);
   for (const [className, part] of [
-    ["fit", fit],
+    ["fit", chars.slice(0, state.maxLength)],
     ["over", over],
   ]) {
-    if (!part) {
-      continue;
-    }
     const span = document.createElement("span");
     span.className = className;
-    span.textContent = part;
+    span.textContent = part.join("");
     node.append(span);
   }
-  if (over) {
-    node.dataset.over = `${[...over].length} Zeichen zu lang`;
+  if (over.length) {
+    node.dataset.over = `${over.length} Zeichen zu lang`;
   }
 }
 
