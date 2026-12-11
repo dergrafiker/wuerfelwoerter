@@ -184,6 +184,32 @@ h1 .cap{color:var(--gold)}
 }
 .btn-roll.rolling .die{transform:rotate(360deg)}
 
+/* ---------- Weitere Vorschlaege ---------- */
+.more{margin-bottom:2.4rem}
+.more .lbl{
+  font-size:.78rem;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+  color:var(--sage);
+  margin-bottom:.55rem;
+  font-weight:600;
+}
+.more-list{list-style:none;display:flex;flex-direction:column;gap:.4rem}
+.more-list li{display:flex;gap:.6rem;align-items:stretch}
+.more-phrase{
+  flex:1;
+  background:rgba(0,0,0,.2);
+  border:1px solid rgba(243,238,225,.1);
+  border-radius:10px;
+  font-family:var(--font-mono);
+  font-size:.9rem;
+  padding:.5rem .8rem;
+  overflow-x:auto;
+  white-space:nowrap;
+  user-select:all;
+}
+.more-list .btn-copy{border-radius:10px;padding:0 .9rem;font-size:.85rem;min-width:7.5rem}
+
 /* ---------- Controls ---------- */
 .panel{
   background:rgba(0,0,0,.22);
@@ -349,6 +375,11 @@ h1 .cap{color:var(--gold)}
 
 <div class="rollrow">
   <button class="btn btn-roll" id="rollBtn"><span class="die">⚄</span>Neu würfeln</button>
+</div>
+
+<div class="more">
+  <h2 class="lbl" id="lblMore">Weitere Vorschläge</h2>
+  <ol class="more-list" id="moreList" aria-labelledby="lblMore"></ol>
 </div>
 
 <div class="panel">
