@@ -242,7 +242,7 @@ function legacyCopy(node) {
   range.selectNodeContents(node);
   sel.removeAllRanges();
   sel.addRange(range);
-  let ok = false;
+  let ok;
   try {
     ok = document.execCommand("copy");
   } catch {
