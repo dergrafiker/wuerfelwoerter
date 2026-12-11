@@ -13,7 +13,9 @@ if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function
     "(crypto.getRandomValues) bereit. Ohne ihn lassen sich keine sicheren " +
     "Passphrasen würfeln – bitte einen aktuellen Browser verwenden.";
   document.querySelector("header").after(note);
-  for (const b of document.querySelectorAll("button")) b.disabled = true;
+  for (const b of document.querySelectorAll("button")) {
+    b.disabled = true;
+  }
   throw new Error("crypto.getRandomValues nicht verfügbar");
 }
 
@@ -91,7 +93,9 @@ function randomSuffix() {
 // ---------- Generieren ----------
 function newPhrase() {
   const parts = [];
-  for (let i = 0; i < state.words; i++) parts.push(POOL[randInt(POOL.length)]);
+  for (let i = 0; i < state.words; i++) {
+    parts.push(POOL[randInt(POOL.length)]);
+  }
   return { parts, number: randomSuffix() };
 }
 
@@ -102,7 +106,9 @@ function roll() {
 
 // Bei geaendertem Format nur die Endungen neu wuerfeln, die Woerter bleiben.
 function rerollNumbers() {
-  for (const p of phrases) p.number = randomSuffix();
+  for (const p of phrases) {
+    p.number = randomSuffix();
+  }
   render();
 }
 
@@ -116,10 +122,14 @@ function render() {
   const tiles = document.getElementById("tiles");
   tiles.innerHTML = "";
   current.parts.forEach((w, i) => {
-    if (i > 0 && state.sep) addTile(tiles, "tile sep", state.sep, i);
+    if (i > 0 && state.sep) {
+      addTile(tiles, "tile sep", state.sep, i);
+    }
     addTile(tiles, NOUN_SET.has(w) ? "tile noun" : "tile", w, i);
   });
-  if (current.number) addTile(tiles, "tile num", current.number, current.parts.length);
+  if (current.number) {
+    addTile(tiles, "tile num", current.number, current.parts.length);
+  }
   document.getElementById("phraseOut").textContent = phraseString();
   renderMore();
   renderEntropy();
@@ -170,7 +180,9 @@ const STRENGTH_LEVELS = [
 function renderEntropy() {
   let bits = state.words * BITS_PER_WORD;
   for (const [m, lit] of state.fmt.matchAll(FORMAT_RE)) {
-    if (!lit) bits += Math.log2(PLACEHOLDERS[m].length);
+    if (!lit) {
+      bits += Math.log2(PLACEHOLDERS[m].length);
+    }
   }
   const b = Math.round(bits * 10) / 10;
   document.getElementById("bitsVal").textContent = b.toLocaleString("de-DE");
@@ -205,9 +217,15 @@ const TIME_UNITS = [
 function humanTime(s) {
   // NaN ist kleiner-als-1-Vergleichen gegenueber immun und rutschte frueher
   // stillschweigend als "unter einer Sekunde" durch.
-  if (Number.isNaN(s)) return "unbekannt";
-  if (s === Infinity) return "praktisch unendlich lange";
-  if (s < 1) return "unter einer Sekunde";
+  if (Number.isNaN(s)) {
+    return "unbekannt";
+  }
+  if (s === Infinity) {
+    return "praktisch unendlich lange";
+  }
+  if (s < 1) {
+    return "unter einer Sekunde";
+  }
   for (const [u, name] of TIME_UNITS) {
     if (s >= u) {
       const v = s / u;
@@ -241,7 +259,9 @@ document.getElementById("rollBtn").addEventListener("click", (e) => {
 // melden, den es nicht gab.
 function legacyCopy(node) {
   const sel = window.getSelection();
-  if (!sel) return false;
+  if (!sel) {
+    return false;
+  }
   const range = document.createRange();
   range.selectNodeContents(node);
   sel.removeAllRanges();
@@ -254,7 +274,9 @@ function legacyCopy(node) {
   }
   // Bei Erfolg die Markierung aufraeumen; scheitert es, bleibt die Phrase
   // markiert, damit man von Hand kopieren kann.
-  if (ok) sel.removeAllRanges();
+  if (ok) {
+    sel.removeAllRanges();
+  }
   return ok;
 }
 
@@ -296,12 +318,16 @@ document.getElementById("copyBtn").addEventListener("click", (e) => {
 
 document.getElementById("moreList").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
-  if (btn) copyAndReport(btn, btn.previousElementSibling);
+  if (btn) {
+    copyAndReport(btn, btn.previousElementSibling);
+  }
 });
 
 function stepWords(delta) {
   const words = state.words + delta;
-  if (words < MIN_WORDS || words > MAX_WORDS) return;
+  if (words < MIN_WORDS || words > MAX_WORDS) {
+    return;
+  }
   state.words = words;
   syncWords();
   roll();
@@ -319,7 +345,9 @@ function syncWords() {
 
 document.getElementById("sepSeg").addEventListener("click", (e) => {
   const b = e.target.closest("button");
-  if (!b) return;
+  if (!b) {
+    return;
+  }
   state.sep = b.dataset.sep;
   for (const btn of e.currentTarget.querySelectorAll("button")) {
     btn.setAttribute("aria-pressed", btn === b ? "true" : "false");
@@ -338,7 +366,9 @@ fmtIn.addEventListener("input", () => {
 
 document.getElementById("fmtSeg").addEventListener("click", (e) => {
   const b = e.target.closest("button");
-  if (!b) return;
+  if (!b) {
+    return;
+  }
   fmtIn.value = b.dataset.fmt;
   fmtIn.dispatchEvent(new Event("input"));
 });

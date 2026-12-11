@@ -27,7 +27,7 @@ module.exports = [
       "no-console": "warn",
       "no-nested-ternary": "error",
       "prefer-template": "error",
-      curly: ["error", "multi-line"],
+      curly: ["error", "all"],
       "prefer-exponentiation-operator": "error",
     },
   },
