@@ -17,6 +17,7 @@ function loadApp() {
   const element = () => ({
     style: {},
     maxLength: fmtMaxLength,
+    dataset: {},
     append() {},
     appendChild() {},
     setAttribute() {},
@@ -42,4 +43,20 @@ test("app.js laedt und wuerfelt zehn Passphrasen mit fuenf Woertern", () => {
 test("randInt lehnt max 0 ab", () => {
   const app = loadApp();
   assert.throws(() => app("randInt(0)"), { name: "RangeError" });
+});
+
+test("showPhrase nennt, wie viele Zeichen zu lang sind", () => {
+  const app = loadApp();
+  const show = (max, text) =>
+    app(`(() => {
+      state.maxLength = ${max};
+      const n = { dataset: { over: "alt" }, append() {} };
+      showPhrase(n, ${JSON.stringify(text)});
+      return n.dataset.over;
+    })()`);
+  assert.equal(show(3, "Adler"), "2 Zeichen zu lang");
+  // Emoji aus der Endung zaehlt als ein Zeichen.
+  assert.equal(show(3, "ab\u{1F600}cd"), "2 Zeichen zu lang");
+  assert.equal(show(5, "Adler"), undefined);
+  assert.equal(show(0, "Adler"), undefined);
 });

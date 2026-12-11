@@ -57,7 +57,8 @@ const PLACEHOLDERS = { "#": "0123456789", "%": "123456789", "!": "!#$%&*+=?@" };
 const FORMAT_RE = /\\(.)|[#%!]/gu;
 
 // ---------- Zustand ----------
-const state = { words: 5, separator: "-", format: "!##" };
+// maxLength 0 = keine Grenze.
+const state = { words: 5, separator: "-", format: "!##", maxLength: 0 };
 // Mehrere Vorschlaege auf einmal; der erste wird gross mit Kacheln gezeigt.
 const PHRASE_COUNT = 10;
 let phrases = [];
@@ -118,6 +119,32 @@ function phraseString(phrase = phrases[0]) {
 }
 
 // ---------- Anzeige ----------
+// Mit Maximallaenge: Teil bis zur Grenze gruen, Rest rot. Die Anzahl kommt per
+// CSS ::after aus data-over, steht also nicht im textContent und wird nicht mitkopiert.
+function showPhrase(node, text) {
+  delete node.dataset.over;
+  if (!state.maxLength) {
+    node.textContent = text;
+    return;
+  }
+  // Codepoints, damit ein Emoji aus der Endung nicht zerteilt wird.
+  const chars = [...text];
+  const over = chars.slice(state.maxLength);
+  node.textContent = "";
+  for (const [className, part] of [
+    ["fit", chars.slice(0, state.maxLength)],
+    ["over", over],
+  ]) {
+    const span = document.createElement("span");
+    span.className = className;
+    span.textContent = part.join("");
+    node.append(span);
+  }
+  if (over.length) {
+    node.dataset.over = `${over.length} Zeichen zu lang`;
+  }
+}
+
 function render() {
   const current = phrases[0];
   const tiles = document.getElementById("tiles");
@@ -131,7 +158,7 @@ function render() {
   if (current.number) {
     addTile(tiles, "tile num", current.number, current.parts.length);
   }
-  document.getElementById("phraseOut").textContent = phraseString();
+  showPhrase(document.getElementById("phraseOut"), phraseString());
   renderMore();
   renderEntropy();
 }
@@ -143,7 +170,7 @@ function renderMore() {
     const li = document.createElement("li");
     const text = document.createElement("span");
     text.className = "more-phrase";
-    text.textContent = phraseString(phrase);
+    showPhrase(text, phraseString(phrase));
     const button = document.createElement("button");
     button.className = "btn btn-copy";
     button.textContent = "Kopieren";
@@ -372,6 +399,13 @@ document.getElementById("fmtSeg").addEventListener("click", (event) => {
   }
   formatInput.value = clicked.dataset.fmt;
   formatInput.dispatchEvent(new Event("input"));
+});
+
+const maxIn = document.getElementById("maxIn");
+maxIn.addEventListener("input", () => {
+  const value = Math.floor(maxIn.valueAsNumber);
+  state.maxLength = value > 0 ? value : 0; // leer, 0 oder negativ: keine Grenze
+  render();
 });
 
 // ---------- Start ----------
