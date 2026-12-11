@@ -68,7 +68,7 @@ function randInt(max) {
   // NaN, die Schleife bricht sofort ab und x % 0 ist wieder NaN. Das landete
   // dann unbemerkt in der Passphrase.
   if (!Number.isInteger(max) || max < 1 || max > UINT32_RANGE) {
-    throw new RangeError("randInt: max muss ganzzahlig zwischen 1 und 2^32 liegen, war: " + max);
+    throw new RangeError(`randInt: max muss ganzzahlig zwischen 1 und 2^32 liegen, war: ${max}`);
   }
   // Den ueberhaengenden Restbereich verwerfen, sonst entsteht Modulo-Bias.
   const limit = UINT32_RANGE - (UINT32_RANGE % max);
@@ -136,7 +136,7 @@ function renderMore() {
     const btn = document.createElement("button");
     btn.className = "btn btn-copy";
     btn.textContent = "Kopieren";
-    btn.setAttribute("aria-label", "Vorschlag " + (i + 2) + " kopieren");
+    btn.setAttribute("aria-label", `Vorschlag ${i + 2} kopieren`);
     li.append(out, btn);
     list.appendChild(li);
   });
@@ -146,7 +146,7 @@ function renderMore() {
 function addTile(parent, className, text, index) {
   const t = document.createElement("span");
   t.className = className;
-  t.style.animationDelay = index * 60 + "ms";
+  t.style.animationDelay = `${index * 60}ms`;
   t.textContent = text;
   parent.appendChild(t);
 }
@@ -159,29 +159,33 @@ const BITS_PER_DIGIT = Math.log2(10);
 // Kein Platzhalter hat mehr als 10 Zeichen, also hoechstens BITS_PER_DIGIT je Formatzeichen.
 const MAX_BITS = MAX_WORDS * BITS_PER_WORD + MAX_FORMAT_LEN * BITS_PER_DIGIT;
 
+// [Obergrenze in Bit (exklusiv), Label, Farbe]
+const STRENGTH_LEVELS = [
+  [45, "schwach", "#C33B2C"],
+  [60, "brauchbar", "#D9B95C"],
+  [80, "stark", "#9DBBA6"],
+  [Infinity, "sehr stark", "#9DBBA6"],
+];
+
 function renderEntropy() {
   let bits = state.words * BITS_PER_WORD;
-  for (const [m, lit] of state.fmt.matchAll(FORMAT_RE))
+  for (const [m, lit] of state.fmt.matchAll(FORMAT_RE)) {
     if (!lit) bits += Math.log2(PLACEHOLDERS[m].length);
+  }
   const b = Math.round(bits * 10) / 10;
   document.getElementById("bitsVal").textContent = b.toLocaleString("de-DE");
 
-  const [label, color] =
-    bits < 45
-      ? ["schwach", "#C33B2C"]
-      : bits < 60
-        ? ["brauchbar", "#D9B95C"]
-        : [bits < 80 ? "stark" : "sehr stark", "#9DBBA6"];
+  const [, label, color] = STRENGTH_LEVELS.find(([maxBits]) => bits < maxBits);
   const el = document.getElementById("entLabel");
   el.textContent = label;
   el.style.color = color;
-  document.getElementById("entFill").style.width = Math.min(100, (bits / MAX_BITS) * 100) + "%";
+  document.getElementById("entFill").style.width = `${Math.min(100, (bits / MAX_BITS) * 100)}%`;
 
   // Knackzeit-Schätzung: Offline-Angriff, im Mittel wird der halbe Suchraum
   // durchsucht. Die Raten der Angreifer-Stufen stehen als data-gps im Markup
   // (siehe #entTiers) - hier nur auslesen, damit Anzeige und Rechnung nicht
   // auseinanderlaufen koennen.
-  const halfSearchSpace = Math.pow(2, bits - 1);
+  const halfSearchSpace = 2 ** (bits - 1);
   for (const dd of document.querySelectorAll("#entTiers dd[data-gps]")) {
     dd.textContent = humanTime(halfSearchSpace / Number(dd.dataset.gps));
   }
@@ -211,7 +215,7 @@ function humanTime(s) {
         v >= 100
           ? Math.round(v).toLocaleString("de-DE")
           : (Math.round(v * 10) / 10).toLocaleString("de-DE");
-      return "ca. " + num + " " + name;
+      return `ca. ${num} ${name}`;
     }
   }
   return "unter einer Sekunde"; // unerreichbar: s >= 1 trifft immer die Sekunden-Einheit
@@ -317,16 +321,18 @@ document.getElementById("sepSeg").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   state.sep = b.dataset.sep;
-  for (const btn of e.currentTarget.querySelectorAll("button"))
+  for (const btn of e.currentTarget.querySelectorAll("button")) {
     btn.setAttribute("aria-pressed", btn === b ? "true" : "false");
+  }
   render();
 });
 
 const fmtIn = document.getElementById("fmtIn");
 fmtIn.addEventListener("input", () => {
   state.fmt = fmtIn.value;
-  for (const btn of document.querySelectorAll("#fmtSeg button"))
+  for (const btn of document.querySelectorAll("#fmtSeg button")) {
     btn.setAttribute("aria-pressed", btn.dataset.fmt === state.fmt ? "true" : "false");
+  }
   rerollNumbers();
 });
 
