@@ -13,7 +13,9 @@ if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function
     "(crypto.getRandomValues) bereit. Ohne ihn lassen sich keine sicheren " +
     "Passphrasen würfeln – bitte einen aktuellen Browser verwenden.";
   document.querySelector("header").after(note);
-  for (const b of document.querySelectorAll("button")) b.disabled = true;
+  for (const button of document.querySelectorAll("button")) {
+    button.disabled = true;
+  }
   throw new Error("crypto.getRandomValues nicht verfügbar");
 }
 
@@ -31,23 +33,23 @@ const ADJEKTIVE = ["artig","bequem","blank","blass","blau","braun","breit","bunt
 // Pool bauen und Duplikate (case-insensitiv) entfernen
 const seen = new Set();
 const POOL = [];
-for (const arr of [NOMEN, VERBEN, ADJEKTIVE]) {
-  for (const w of arr) {
-    const k = w.toLowerCase();
-    if (!seen.has(k)) {
-      seen.add(k);
-      POOL.push(w);
+for (const wordList of [NOMEN, VERBEN, ADJEKTIVE]) {
+  for (const word of wordList) {
+    const key = word.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      POOL.push(word);
     }
   }
 }
-const NOUN_SET = new Set(NOMEN.map((w) => w.toLowerCase()));
+const NOUN_SET = new Set(NOMEN);
 
 // ---------- Grenzwerte ----------
 const MIN_WORDS = 3;
 const MAX_WORDS = 10;
 // Aus dem Markup ablesen, damit ein laengeres Formatfeld nicht stillschweigend
 // an der Entropieskala vorbeilaeuft.
-const MAX_FORMAT_LEN = document.getElementById("fmtIn").maxLength;
+const MAX_FORMAT_LENGTH = document.getElementById("fmtIn").maxLength;
 
 // Endung: # = Ziffer 0-9, % = Ziffer 1-9 (wie FakerPHP numerify()), ! = Sonderzeichen.
 // \ macht das naechste Zeichen zu festem Text, alles andere bleibt ohnehin fest.
@@ -55,7 +57,7 @@ const PLACEHOLDERS = { "#": "0123456789", "%": "123456789", "!": "!#$%&*+=?@" };
 const FORMAT_RE = /\\(.)|[#%!]/gu;
 
 // ---------- Zustand ----------
-const state = { words: 5, sep: "-", fmt: "!##" };
+const state = { words: 5, separator: "-", format: "!##" };
 // Mehrere Vorschlaege auf einmal; der erste wird gross mit Kacheln gezeigt.
 const PHRASE_COUNT = 10;
 let phrases = [];
@@ -65,33 +67,36 @@ const UINT32_RANGE = 4294967296;
 
 function randInt(max) {
   // Ohne diese Pruefung liefert max <= 0 kommentarlos NaN: 4294967296 % 0 ist
-  // NaN, die Schleife bricht sofort ab und x % 0 ist wieder NaN. Das landete
+  // NaN, die Schleife bricht sofort ab und value % 0 ist wieder NaN. Das landete
   // dann unbemerkt in der Passphrase.
   if (!Number.isInteger(max) || max < 1 || max > UINT32_RANGE) {
-    throw new RangeError("randInt: max muss ganzzahlig zwischen 1 und 2^32 liegen, war: " + max);
+    throw new RangeError(`randInt: max muss ganzzahlig zwischen 1 und 2^32 liegen, war: ${max}`);
   }
   // Den ueberhaengenden Restbereich verwerfen, sonst entsteht Modulo-Bias.
   const limit = UINT32_RANGE - (UINT32_RANGE % max);
-  const buf = new Uint32Array(1);
-  let x;
+  const buffer = new Uint32Array(1);
+  let value;
   do {
-    crypto.getRandomValues(buf);
-    x = buf[0];
-  } while (x >= limit);
-  return x % max;
+    crypto.getRandomValues(buffer);
+    value = buffer[0];
+  } while (value >= limit);
+  return value % max;
 }
 
 function randomSuffix() {
-  return state.fmt.replace(
+  return state.format.replace(
     FORMAT_RE,
-    (m, lit) => lit ?? PLACEHOLDERS[m][randInt(PLACEHOLDERS[m].length)]
+    (placeholder, literal) =>
+      literal ?? PLACEHOLDERS[placeholder][randInt(PLACEHOLDERS[placeholder].length)]
   );
 }
 
 // ---------- Generieren ----------
 function newPhrase() {
   const parts = [];
-  for (let i = 0; i < state.words; i++) parts.push(POOL[randInt(POOL.length)]);
+  for (let i = 0; i < state.words; i++) {
+    parts.push(POOL[randInt(POOL.length)]);
+  }
   return { parts, number: randomSuffix() };
 }
 
@@ -102,12 +107,14 @@ function roll() {
 
 // Bei geaendertem Format nur die Endungen neu wuerfeln, die Woerter bleiben.
 function rerollNumbers() {
-  for (const p of phrases) p.number = randomSuffix();
+  for (const phrase of phrases) {
+    phrase.number = randomSuffix();
+  }
   render();
 }
 
-function phraseString(p = phrases[0]) {
-  return p.parts.join(state.sep) + p.number; // Endung ohne Trennzeichen
+function phraseString(phrase = phrases[0]) {
+  return phrase.parts.join(state.separator) + phrase.number; // Endung ohne Trennzeichen
 }
 
 // ---------- Anzeige ----------
@@ -115,20 +122,14 @@ function render() {
   const current = phrases[0];
   const tiles = document.getElementById("tiles");
   tiles.innerHTML = "";
-  current.parts.forEach((w, i) => {
-    if (i > 0 && state.sep) addSep(tiles);
-    const t = document.createElement("span");
-    t.className = "tile" + (NOUN_SET.has(w.toLowerCase()) ? " noun" : "");
-    t.style.animationDelay = i * 60 + "ms";
-    t.textContent = w;
-    tiles.appendChild(t);
+  current.parts.forEach((word, i) => {
+    if (i > 0 && state.separator) {
+      addTile(tiles, "tile sep", state.separator, i);
+    }
+    addTile(tiles, NOUN_SET.has(word) ? "tile noun" : "tile", word, i);
   });
   if (current.number) {
-    const t = document.createElement("span");
-    t.className = "tile num";
-    t.style.animationDelay = current.parts.length * 60 + "ms";
-    t.textContent = current.number;
-    tiles.appendChild(t);
+    addTile(tiles, "tile num", current.number, current.parts.length);
   }
   document.getElementById("phraseOut").textContent = phraseString();
   renderMore();
@@ -138,25 +139,27 @@ function render() {
 function renderMore() {
   const list = document.getElementById("moreList");
   list.innerHTML = "";
-  phrases.slice(1).forEach((p, i) => {
+  phrases.slice(1).forEach((phrase, i) => {
     const li = document.createElement("li");
-    const out = document.createElement("span");
-    out.className = "more-phrase";
-    out.textContent = phraseString(p);
-    const btn = document.createElement("button");
-    btn.className = "btn btn-copy";
-    btn.textContent = "Kopieren";
-    btn.setAttribute("aria-label", "Vorschlag " + (i + 2) + " kopieren");
-    li.append(out, btn);
+    const text = document.createElement("span");
+    text.className = "more-phrase";
+    text.textContent = phraseString(phrase);
+    const button = document.createElement("button");
+    button.className = "btn btn-copy";
+    button.textContent = "Kopieren";
+    button.setAttribute("aria-label", `Vorschlag ${i + 2} kopieren`);
+    li.append(text, button);
     list.appendChild(li);
   });
 }
 
-function addSep(parent) {
-  const s = document.createElement("span");
-  s.className = "tile sep";
-  s.textContent = state.sep;
-  parent.appendChild(s);
+// Bei .tile.sep ist die Animation aus, dort wirkt die Verzoegerung nicht.
+function addTile(parent, className, text, index) {
+  const tile = document.createElement("span");
+  tile.className = className;
+  tile.style.animationDelay = `${index * 60}ms`;
+  tile.textContent = text;
+  parent.appendChild(tile);
 }
 
 const BITS_PER_WORD = Math.log2(POOL.length);
@@ -165,41 +168,39 @@ const BITS_PER_DIGIT = Math.log2(10);
 // hier fest 110, das echte Maximum liegt aber darueber - die letzten Stufen
 // zeigten deshalb keinen Fortschritt mehr.
 // Kein Platzhalter hat mehr als 10 Zeichen, also hoechstens BITS_PER_DIGIT je Formatzeichen.
-const MAX_BITS = MAX_WORDS * BITS_PER_WORD + MAX_FORMAT_LEN * BITS_PER_DIGIT;
+const MAX_BITS = MAX_WORDS * BITS_PER_WORD + MAX_FORMAT_LENGTH * BITS_PER_DIGIT;
+
+// [Obergrenze in Bit (exklusiv), Label, Farbe]
+const STRENGTH_LEVELS = [
+  [45, "schwach", "#C33B2C"],
+  [60, "brauchbar", "#D9B95C"],
+  [80, "stark", "#9DBBA6"],
+  [Infinity, "sehr stark", "#9DBBA6"],
+];
 
 function renderEntropy() {
   let bits = state.words * BITS_PER_WORD;
-  for (const [m, lit] of state.fmt.matchAll(FORMAT_RE))
-    if (!lit) bits += Math.log2(PLACEHOLDERS[m].length);
-  const b = Math.round(bits * 10) / 10;
-  document.getElementById("bitsVal").textContent = b.toLocaleString("de-DE");
-
-  let label, color;
-  if (bits < 45) {
-    label = "schwach";
-    color = "#C33B2C";
-  } else if (bits < 60) {
-    label = "brauchbar";
-    color = "#D9B95C";
-  } else if (bits < 80) {
-    label = "stark";
-    color = "#9DBBA6";
-  } else {
-    label = "sehr stark";
-    color = "#9DBBA6";
+  for (const [placeholder, literal] of state.format.matchAll(FORMAT_RE)) {
+    if (!literal) {
+      bits += Math.log2(PLACEHOLDERS[placeholder].length);
+    }
   }
-  const el = document.getElementById("entLabel");
-  el.textContent = label;
-  el.style.color = color;
-  document.getElementById("entFill").style.width = Math.min(100, (bits / MAX_BITS) * 100) + "%";
+  const roundedBits = Math.round(bits * 10) / 10;
+  document.getElementById("bitsVal").textContent = roundedBits.toLocaleString("de-DE");
+
+  const [, label, color] = STRENGTH_LEVELS.find(([maxBits]) => bits < maxBits);
+  const labelElement = document.getElementById("entLabel");
+  labelElement.textContent = label;
+  labelElement.style.color = color;
+  document.getElementById("entFill").style.width = `${Math.min(100, (bits / MAX_BITS) * 100)}%`;
 
   // Knackzeit-Schätzung: Offline-Angriff, im Mittel wird der halbe Suchraum
   // durchsucht. Die Raten der Angreifer-Stufen stehen als data-gps im Markup
   // (siehe #entTiers) - hier nur auslesen, damit Anzeige und Rechnung nicht
   // auseinanderlaufen koennen.
-  const halfSearchSpace = Math.pow(2, bits - 1);
-  for (const dd of document.querySelectorAll("#entTiers dd[data-gps]")) {
-    dd.textContent = humanTime(halfSearchSpace / Number(dd.dataset.gps));
+  const halfSearchSpace = 2 ** (bits - 1);
+  for (const tierTime of document.querySelectorAll("#entTiers dd[data-gps]")) {
+    tierTime.textContent = humanTime(halfSearchSpace / Number(tierTime.dataset.gps));
   }
 }
 
@@ -214,20 +215,26 @@ const TIME_UNITS = [
   [1, "Sekunden"],
 ];
 
-function humanTime(s) {
+function humanTime(seconds) {
   // NaN ist kleiner-als-1-Vergleichen gegenueber immun und rutschte frueher
   // stillschweigend als "unter einer Sekunde" durch.
-  if (Number.isNaN(s)) return "unbekannt";
-  if (s === Infinity) return "praktisch unendlich lange";
-  if (s < 1) return "unter einer Sekunde";
-  for (const [u, name] of TIME_UNITS) {
-    if (s >= u) {
-      const v = s / u;
-      const num =
-        v >= 100
-          ? Math.round(v).toLocaleString("de-DE")
-          : (Math.round(v * 10) / 10).toLocaleString("de-DE");
-      return "ca. " + num + " " + name;
+  if (Number.isNaN(seconds)) {
+    return "unbekannt";
+  }
+  if (seconds === Infinity) {
+    return "praktisch unendlich lange";
+  }
+  if (seconds < 1) {
+    return "unter einer Sekunde";
+  }
+  for (const [unitSeconds, name] of TIME_UNITS) {
+    if (seconds >= unitSeconds) {
+      const amount = seconds / unitSeconds;
+      const amountText =
+        amount >= 100
+          ? Math.round(amount).toLocaleString("de-DE")
+          : (Math.round(amount * 10) / 10).toLocaleString("de-DE");
+      return `ca. ${amountText} ${name}`;
     }
   }
   return "unter einer Sekunde"; // unerreichbar: s >= 1 trifft immer die Sekunden-Einheit
@@ -241,24 +248,26 @@ let rollTimer = 0;
 // Ein Timer je Kopieren-Knopf (Haupt-Knopf und Listen-Knoepfe).
 const copyTimers = new Map();
 
-document.getElementById("rollBtn").addEventListener("click", (e) => {
-  const btn = e.currentTarget;
-  btn.classList.add("rolling");
+document.getElementById("rollBtn").addEventListener("click", (event) => {
+  const button = event.currentTarget;
+  button.classList.add("rolling");
   clearTimeout(rollTimer);
-  rollTimer = setTimeout(() => btn.classList.remove("rolling"), 400);
+  rollTimer = setTimeout(() => button.classList.remove("rolling"), 400);
   roll();
 });
 
 // Gibt zurueck, ob wirklich kopiert wurde - der Button darf keinen Erfolg
 // melden, den es nicht gab.
 function legacyCopy(node) {
-  const sel = window.getSelection();
-  if (!sel) return false;
+  const selection = window.getSelection();
+  if (!selection) {
+    return false;
+  }
   const range = document.createRange();
   range.selectNodeContents(node);
-  sel.removeAllRanges();
-  sel.addRange(range);
-  let ok = false;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  let ok;
   try {
     ok = document.execCommand("copy");
   } catch {
@@ -266,13 +275,15 @@ function legacyCopy(node) {
   }
   // Bei Erfolg die Markierung aufraeumen; scheitert es, bleibt die Phrase
   // markiert, damit man von Hand kopieren kann.
-  if (ok) sel.removeAllRanges();
+  if (ok) {
+    selection.removeAllRanges();
+  }
   return ok;
 }
 
 async function copyFrom(node) {
   // In unsicheren Kontexten fehlt navigator.clipboard komplett.
-  if (navigator.clipboard && navigator.clipboard.writeText) {
+  if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(node.textContent);
       return true;
@@ -283,48 +294,47 @@ async function copyFrom(node) {
   return legacyCopy(node);
 }
 
-async function copyAndReport(btn, node) {
+async function copyAndReport(button, node) {
   const ok = await copyFrom(node);
-  btn.textContent = ok ? "Kopiert" : "Fehlgeschlagen";
-  btn.classList.toggle("done", ok);
-  btn.classList.toggle("fail", !ok);
-  clearTimeout(copyTimers.get(btn));
+  button.textContent = ok ? "Kopiert" : "Fehlgeschlagen";
+  button.classList.toggle("done", ok);
+  button.classList.toggle("fail", !ok);
+  clearTimeout(copyTimers.get(button));
   copyTimers.set(
-    btn,
+    button,
     setTimeout(
       () => {
-        copyTimers.delete(btn);
-        btn.textContent = "Kopieren";
-        btn.classList.remove("done", "fail");
+        copyTimers.delete(button);
+        button.textContent = "Kopieren";
+        button.classList.remove("done", "fail");
       },
       ok ? 1500 : 3000
     )
   );
 }
 
-document.getElementById("copyBtn").addEventListener("click", (e) => {
-  copyAndReport(e.currentTarget, document.getElementById("phraseOut"));
+document.getElementById("copyBtn").addEventListener("click", (event) => {
+  copyAndReport(event.currentTarget, document.getElementById("phraseOut"));
 });
 
-document.getElementById("moreList").addEventListener("click", (e) => {
-  const btn = e.target.closest("button");
-  if (btn) copyAndReport(btn, btn.previousElementSibling);
+document.getElementById("moreList").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (button) {
+    copyAndReport(button, button.previousElementSibling);
+  }
 });
 
-document.getElementById("wMinus").addEventListener("click", () => {
-  if (state.words > MIN_WORDS) {
-    state.words--;
-    syncWords();
-    roll();
+function stepWords(delta) {
+  const words = state.words + delta;
+  if (words < MIN_WORDS || words > MAX_WORDS) {
+    return;
   }
-});
-document.getElementById("wPlus").addEventListener("click", () => {
-  if (state.words < MAX_WORDS) {
-    state.words++;
-    syncWords();
-    roll();
-  }
-});
+  state.words = words;
+  syncWords();
+  roll();
+}
+document.getElementById("wMinus").addEventListener("click", () => stepWords(-1));
+document.getElementById("wPlus").addEventListener("click", () => stepWords(1));
 
 // An den Grenzen wurden Klicks vorher kommentarlos verschluckt - der Button sah
 // aus wie immer und tat nichts. Jetzt ist er sichtbar deaktiviert.
@@ -334,28 +344,34 @@ function syncWords() {
   document.getElementById("wPlus").disabled = state.words >= MAX_WORDS;
 }
 
-document.getElementById("sepSeg").addEventListener("click", (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  state.sep = b.dataset.sep;
-  for (const btn of e.currentTarget.querySelectorAll("button"))
-    btn.setAttribute("aria-pressed", btn === b ? "true" : "false");
+document.getElementById("sepSeg").addEventListener("click", (event) => {
+  const clicked = event.target.closest("button");
+  if (!clicked) {
+    return;
+  }
+  state.separator = clicked.dataset.sep;
+  for (const button of event.currentTarget.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", button === clicked ? "true" : "false");
+  }
   render();
 });
 
-const fmtIn = document.getElementById("fmtIn");
-fmtIn.addEventListener("input", () => {
-  state.fmt = fmtIn.value;
-  for (const btn of document.querySelectorAll("#fmtSeg button"))
-    btn.setAttribute("aria-pressed", btn.dataset.fmt === state.fmt ? "true" : "false");
+const formatInput = document.getElementById("fmtIn");
+formatInput.addEventListener("input", () => {
+  state.format = formatInput.value;
+  for (const button of document.querySelectorAll("#fmtSeg button")) {
+    button.setAttribute("aria-pressed", button.dataset.fmt === state.format ? "true" : "false");
+  }
   rerollNumbers();
 });
 
-document.getElementById("fmtSeg").addEventListener("click", (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  fmtIn.value = b.dataset.fmt;
-  fmtIn.dispatchEvent(new Event("input"));
+document.getElementById("fmtSeg").addEventListener("click", (event) => {
+  const clicked = event.target.closest("button");
+  if (!clicked) {
+    return;
+  }
+  formatInput.value = clicked.dataset.fmt;
+  formatInput.dispatchEvent(new Event("input"));
 });
 
 // ---------- Start ----------
