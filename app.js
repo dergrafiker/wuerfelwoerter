@@ -121,6 +121,9 @@ function splitAtMax(text, max) {
 // Mit Maximallaenge: Teil bis zur Grenze gruen, Rest rot. textContent bleibt
 // die ganze Phrase, Kopieren ist davon also nicht betroffen.
 function showPhrase(node, text) {
+  // Die Anzahl steht als data-over am Knoten und erscheint per CSS ::after -
+  // so landet sie nicht im textContent und damit nicht beim Kopieren.
+  delete node.dataset.over;
   if (!state.maxLen) {
     node.textContent = text;
     return;
@@ -137,6 +140,7 @@ function showPhrase(node, text) {
     s.textContent = part;
     node.append(s);
   }
+  if (over) node.dataset.over = [...over].length + " Zeichen zu lang";
 }
 
 function render() {

@@ -276,6 +276,7 @@ h1 .cap{color:var(--gold)}
 .phrase-out .fit,.more-phrase .fit{color:#8FE39B}
 /* Unterwellung zusaetzlich zur Farbe: Rot/Gruen allein ist bei Farbsehschwaeche nicht unterscheidbar. */
 .phrase-out .over,.more-phrase .over{color:#FF7B6B;text-decoration:underline wavy}
+.phrase-out[data-over]::after,.more-phrase[data-over]::after{content:"  " attr(data-over);white-space:pre;color:#FF7B6B;font-family:var(--font-sans);font-size:.8em}
 .fmt-in{font-family:var(--font-mono);font-size:.95rem;background:rgba(0,0,0,.28);color:var(--ivory);border:1px solid rgba(243,238,225,.2);border-radius:9px;padding:.45rem .7rem;width:9rem}
 
 /* ---------- Entropy ---------- */

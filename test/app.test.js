@@ -17,6 +17,7 @@ function loadApp() {
   const element = () => ({
     style: {},
     maxLength: fmtMaxLength,
+    dataset: {},
     append() {},
     appendChild() {},
     setAttribute() {},
@@ -50,4 +51,18 @@ test("splitAtMax teilt am Limit in passenden und zu langen Teil", () => {
   assert.deepEqual([...app('splitAtMax("Adler", 10)')], ["Adler", ""]);
   // Emoji aus der Endung zaehlt als ein Zeichen und wird nicht zerteilt.
   assert.deepEqual([...app('splitAtMax("ab\\u{1F600}c", 3)')], ["ab\u{1F600}", "c"]);
+});
+
+test("showPhrase nennt, wie viele Zeichen zu lang sind", () => {
+  const app = loadApp();
+  const show = (max) =>
+    app(`(() => {
+      state.maxLen = ${max};
+      const n = { dataset: { over: "alt" }, append() {} };
+      showPhrase(n, "Adler");
+      return n.dataset.over;
+    })()`);
+  assert.equal(show(3), "2 Zeichen zu lang");
+  assert.equal(show(5), undefined);
+  assert.equal(show(0), undefined);
 });
