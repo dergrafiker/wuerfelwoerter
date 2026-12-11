@@ -16,5 +16,8 @@ Danach lade den passenden Aufgaben-Skill. Ponytail legt fest, wie klein die Änd
 - Bugfix oder kleine Verhaltensänderung: `caveman:surgical-patch`
 - Umbau ohne Verhaltensänderung: `caveman:safe-refactor`
 
+Bei Feature und Bugfix lade zusätzlich `mattpocock-skills:tdd` und arbeite test-first (red → green).
+TDD legt den Test-Zyklus fest; der Aufgaben-Skill legt Umfang und Stoppbedingung fest.
+
 Fehlt ein Plugin, sag das einmal und arbeite nach den Regeln oben weiter.
-Quelle der Plugins: Claude-Code-Marketplaces `juliusbrussee/caveman` und `DietrichGebert/ponytail` auf GitHub.
+Quelle der Plugins: Claude-Code-Marketplaces `juliusbrussee/caveman`, `DietrichGebert/ponytail` und `mattpocock/skills` auf GitHub.
