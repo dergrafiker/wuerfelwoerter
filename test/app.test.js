@@ -1,0 +1,45 @@
+"use strict";
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const root = path.join(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const fmtMaxLength = Number(/id="fmtIn"[^>]*maxlength="(\d+)"/.exec(html)[1]);
+
+// app.js ist ein klassisches Browser-Script ohne Exporte. Es laeuft hier in
+// einem eigenen vm-Kontext; das Stub-DOM deckt nur ab, was app.js beim Laden
+// und Wuerfeln anfasst.
+function loadApp() {
+  const element = () => ({
+    style: {},
+    maxLength: fmtMaxLength,
+    append() {},
+    appendChild() {},
+    setAttribute() {},
+    addEventListener() {},
+  });
+  const document = {
+    getElementById: element,
+    createElement: element,
+    querySelectorAll: () => [],
+  };
+  const context = vm.createContext({ document, crypto: globalThis.crypto });
+  vm.runInContext(fs.readFileSync(path.join(root, "app.js"), "utf8"), context);
+  // Top-level const/let sind keine Kontext-Properties, per Ausdruck aber erreichbar.
+  return (expr) => vm.runInContext(expr, context);
+}
+
+test("app.js laedt und wuerfelt zehn Passphrasen mit fuenf Woertern", () => {
+  const app = loadApp();
+  assert.equal(app("phrases.length"), 10);
+  assert.equal(app("phrases[0].parts.length"), 5);
+});
+
+test("randInt lehnt max 0 ab", () => {
+  const app = loadApp();
+  assert.throws(() => app("randInt(0)"), { name: "RangeError" });
+});
