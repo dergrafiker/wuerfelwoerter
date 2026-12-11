@@ -62,6 +62,9 @@ const state = { words: 5, separator: "-", format: "!##", maxLength: 0 };
 // Mehrere Vorschlaege auf einmal; der erste wird gross mit Kacheln gezeigt.
 const PHRASE_COUNT = 10;
 let phrases = [];
+// Entropie der Woerter beim letzten Wurf. Haengt an den gewuerfelten Phrasen,
+// nicht am Eingabefeld: die Maximallaenge wirkt erst beim naechsten Wurf.
+let wordBits = 0;
 
 // ---------- Kryptographisch sicherer Zufall ----------
 const UINT32_RANGE = 4294967296;
@@ -92,17 +95,97 @@ function randomSuffix() {
   );
 }
 
+// Gleichverteilt in [0, max) fuer max als BigInt >= 1n.
+function randBigInt(max) {
+  const bitLength = max.toString(2).length;
+  let value;
+  do {
+    value = 0n;
+    for (let i = 0; i < bitLength; i += 32) {
+      value = (value << 32n) | BigInt(randInt(UINT32_RANGE));
+    }
+    // Auf die Bitlaenge von max kuerzen, sonst wuerde fast jeder Wurf verworfen.
+    value &= (1n << BigInt(bitLength)) - 1n;
+  } while (value >= max);
+  return value;
+}
+
+// ---------- Maximallaenge ----------
+// Wortlaenge -> Anzahl Woerter im Pool. Alle Woerter sind ASCII, length zaehlt
+// also Zeichen.
+const WORD_LENGTHS = new Map();
+for (const word of POOL) {
+  WORD_LENGTHS.set(word.length, (WORD_LENGTHS.get(word.length) ?? 0) + 1);
+}
+
+// Anzahl Wortfolgen aus count Woertern mit zusammen hoechstens budget Zeichen.
+// Haengt nur vom Pool ab, darf also fuer die ganze Sitzung gemerkt werden.
+const fitCounts = new Map();
+function countFits(count, budget) {
+  if (budget < 0) {
+    return 0n;
+  }
+  if (count === 0) {
+    return 1n;
+  }
+  const key = `${count},${budget}`;
+  if (!fitCounts.has(key)) {
+    let sum = 0n;
+    for (const [length, words] of WORD_LENGTHS) {
+      sum += BigInt(words) * countFits(count - 1, budget - length);
+    }
+    fitCounts.set(key, sum);
+  }
+  return fitCounts.get(key);
+}
+
+// Zeichen, die fuer die Woerter bleiben. Infinity = frei wuerfeln: ohne Grenze
+// oder wenn keine Wortfolge passt (die Zeilen bleiben dann rot).
+function wordBudget() {
+  if (!state.maxLength) {
+    return Infinity;
+  }
+  // Jeder Platzhalter und jedes \x wird genau ein Zeichen der Endung.
+  const suffixLength = [...state.format.replace(FORMAT_RE, "x")].length;
+  const budget = state.maxLength - suffixLength - (state.words - 1) * state.separator.length;
+  return countFits(state.words, budget) > 0n ? budget : Infinity;
+}
+
+// Jedes Wort so stark gewichtet, wie passende Folgen mit ihm beginnen. Das ist
+// dieselbe Verteilung wie "so lange neu wuerfeln, bis die Phrase passt", nur
+// ohne Wartezeit bei engen Grenzen.
+function pickWord(wordsLeft, budget) {
+  if (budget === Infinity) {
+    return POOL[randInt(POOL.length)];
+  }
+  let rest = randBigInt(countFits(wordsLeft, budget));
+  return POOL.find((word) => {
+    const weight = countFits(wordsLeft - 1, budget - word.length);
+    if (rest < weight) {
+      return true;
+    }
+    rest -= weight;
+    return false;
+  });
+}
+
 // ---------- Generieren ----------
-function newPhrase() {
+function newPhrase(budget) {
   const parts = [];
-  for (let i = 0; i < state.words; i++) {
-    parts.push(POOL[randInt(POOL.length)]);
+  let left = budget;
+  for (let i = state.words; i > 0; i--) {
+    const word = pickWord(i, left);
+    parts.push(word);
+    left -= word.length;
   }
   return { parts, number: randomSuffix() };
 }
 
 function roll() {
-  phrases = Array.from({ length: PHRASE_COUNT }, newPhrase);
+  const budget = wordBudget();
+  // Gleichverteilt ueber alle passenden Folgen, also genau log2 ihrer Anzahl.
+  wordBits = Math.log2(Number(countFits(state.words, budget)));
+  phrases = Array.from({ length: PHRASE_COUNT }, () => newPhrase(budget));
   render();
 }
 
@@ -206,7 +289,7 @@ const STRENGTH_LEVELS = [
 ];
 
 function renderEntropy() {
-  let bits = state.words * BITS_PER_WORD;
+  let bits = wordBits;
   for (const [placeholder, literal] of state.format.matchAll(FORMAT_RE)) {
     if (!literal) {
       bits += Math.log2(PLACEHOLDERS[placeholder].length);
