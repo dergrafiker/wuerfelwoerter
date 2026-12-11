@@ -21,3 +21,9 @@ TDD legt den Test-Zyklus fest; der Aufgaben-Skill legt Umfang und Stoppbedingung
 
 Fehlt ein Plugin, sag das einmal und arbeite nach den Regeln oben weiter.
 Quelle der Plugins: Claude-Code-Marketplaces `juliusbrussee/caveman`, `DietrichGebert/ponytail` und `mattpocock/skills` auf GitHub.
+
+## Code-Stil
+
+Beim Schreiben und Reviewen von JavaScript gilt der [MDN JavaScript Code Style Guide](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Code_style_guide/JavaScript).
+Ist `developer.mozilla.org` gesperrt, lies die Quelle: `https://raw.githubusercontent.com/mdn/content/main/files/en-us/mdn/writing_guidelines/code_style_guide/javascript/index.md`.
+Bei Widerspruch gewinnen `eslint.config.js` und `.prettierrc.json`: `npm run check` muss grün bleiben.

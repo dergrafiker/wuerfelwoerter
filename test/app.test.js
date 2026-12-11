@@ -57,7 +57,7 @@ test("showPhrase nennt, wie viele Zeichen zu lang sind", () => {
   const app = loadApp();
   const show = (max) =>
     app(`(() => {
-      state.maxLen = ${max};
+      state.maxLength = ${max};
       const n = { dataset: { over: "alt" }, append() {} };
       showPhrase(n, "Adler");
       return n.dataset.over;

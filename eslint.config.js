@@ -25,6 +25,10 @@ module.exports = [
       "prefer-const": "error",
       "no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "no-console": "warn",
+      "no-nested-ternary": "error",
+      "prefer-template": "error",
+      curly: ["error", "all"],
+      "prefer-exponentiation-operator": "error",
     },
   },
   {
