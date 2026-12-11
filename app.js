@@ -53,7 +53,9 @@ const MAX_DIGITS = Math.max(
 
 // ---------- Zustand ----------
 const state = { words: 5, sep: "-", useNum: true, digits: 2 };
-let current = { parts: [], number: "" };
+// Mehrere Vorschlaege auf einmal; der erste wird gross mit Kacheln gezeigt.
+const PHRASE_COUNT = 10;
+let phrases = [];
 
 // ---------- Kryptographisch sicherer Zufall ----------
 const UINT32_RANGE = 4294967296;
@@ -83,21 +85,32 @@ function randomDigits(count) {
 }
 
 // ---------- Generieren ----------
-function roll() {
+function newPhrase() {
   const parts = [];
   for (let i = 0; i < state.words; i++) parts.push(POOL[randInt(POOL.length)]);
-  current = { parts, number: state.useNum ? randomDigits(state.digits) : "" };
+  return { parts, number: state.useNum ? randomDigits(state.digits) : "" };
+}
+
+function roll() {
+  phrases = Array.from({ length: PHRASE_COUNT }, newPhrase);
   render();
 }
 
-function phraseString() {
-  let s = current.parts.join(state.sep);
-  if (state.useNum && current.number) s += state.sep + current.number;
+// Beim An-/Ausschalten oder Aendern der Ziffernzahl alle Zahlen neu wuerfeln.
+function rerollNumbers() {
+  for (const p of phrases) p.number = state.useNum ? randomDigits(state.digits) : "";
+  render();
+}
+
+function phraseString(p = phrases[0]) {
+  let s = p.parts.join(state.sep);
+  if (state.useNum && p.number) s += state.sep + p.number;
   return s;
 }
 
 // ---------- Anzeige ----------
 function render() {
+  const current = phrases[0];
   const tiles = document.getElementById("tiles");
   tiles.innerHTML = "";
   current.parts.forEach((w, i) => {
@@ -117,7 +130,25 @@ function render() {
     tiles.appendChild(t);
   }
   document.getElementById("phraseOut").textContent = phraseString();
+  renderMore();
   renderEntropy();
+}
+
+function renderMore() {
+  const list = document.getElementById("moreList");
+  list.innerHTML = "";
+  phrases.slice(1).forEach((p, i) => {
+    const li = document.createElement("li");
+    const out = document.createElement("span");
+    out.className = "more-phrase";
+    out.textContent = phraseString(p);
+    const btn = document.createElement("button");
+    btn.className = "btn btn-copy";
+    btn.textContent = "Kopieren";
+    btn.setAttribute("aria-label", "Vorschlag " + (i + 2) + " kopieren");
+    li.append(out, btn);
+    list.appendChild(li);
+  });
 }
 
 function addSep(parent) {
@@ -204,7 +235,8 @@ function humanTime(s) {
 // zuruecksetzen: ohne clearTimeout beendet der erste Timer den Zustand des
 // letzten Klicks zu frueh.
 let rollTimer = 0;
-let copyTimer = 0;
+// Ein Timer je Kopieren-Knopf (Haupt-Knopf und Listen-Knoepfe).
+const copyTimers = new Map();
 
 document.getElementById("rollBtn").addEventListener("click", (e) => {
   const btn = e.currentTarget;
@@ -216,11 +248,11 @@ document.getElementById("rollBtn").addEventListener("click", (e) => {
 
 // Gibt zurueck, ob wirklich kopiert wurde - der Button darf keinen Erfolg
 // melden, den es nicht gab.
-function legacyCopy() {
+function legacyCopy(node) {
   const sel = window.getSelection();
   if (!sel) return false;
   const range = document.createRange();
-  range.selectNodeContents(document.getElementById("phraseOut"));
+  range.selectNodeContents(node);
   sel.removeAllRanges();
   sel.addRange(range);
   let ok = false;
@@ -235,34 +267,45 @@ function legacyCopy() {
   return ok;
 }
 
-async function copyPhrase() {
+async function copyFrom(node) {
   // In unsicheren Kontexten fehlt navigator.clipboard komplett.
   if (navigator.clipboard && navigator.clipboard.writeText) {
     try {
-      await navigator.clipboard.writeText(phraseString());
+      await navigator.clipboard.writeText(node.textContent);
       return true;
     } catch {
       // Verweigert oder abgebrochen - unten der aeltere Weg.
     }
   }
-  return legacyCopy();
+  return legacyCopy(node);
 }
 
-document.getElementById("copyBtn").addEventListener("click", async () => {
-  const ok = await copyPhrase();
-  // Nach dem await ist e.currentTarget bereits null, daher der erneute Zugriff.
-  const btn = document.getElementById("copyBtn");
+async function copyAndReport(btn, node) {
+  const ok = await copyFrom(node);
   btn.textContent = ok ? "Kopiert" : "Fehlgeschlagen";
   btn.classList.toggle("done", ok);
   btn.classList.toggle("fail", !ok);
-  clearTimeout(copyTimer);
-  copyTimer = setTimeout(
-    () => {
-      btn.textContent = "Kopieren";
-      btn.classList.remove("done", "fail");
-    },
-    ok ? 1500 : 3000
+  clearTimeout(copyTimers.get(btn));
+  copyTimers.set(
+    btn,
+    setTimeout(
+      () => {
+        copyTimers.delete(btn);
+        btn.textContent = "Kopieren";
+        btn.classList.remove("done", "fail");
+      },
+      ok ? 1500 : 3000
+    )
   );
+}
+
+document.getElementById("copyBtn").addEventListener("click", (e) => {
+  copyAndReport(e.currentTarget, document.getElementById("phraseOut"));
+});
+
+document.getElementById("moreList").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (btn) copyAndReport(btn, btn.previousElementSibling);
 });
 
 document.getElementById("wMinus").addEventListener("click", () => {
@@ -302,10 +345,9 @@ document.getElementById("numSwitch").addEventListener("click", (e) => {
   e.currentTarget.setAttribute("aria-checked", String(state.useNum));
   document.getElementById("numState").textContent = state.useNum ? "an" : "aus";
   // Beim Ausschalten verwerfen, beim Einschalten frisch wuerfeln. Vorher wurde
-  // current.number nie geleert, wodurch die alte Bedingung nie zutraf und nach
+  // die Zahl nie geleert, wodurch die alte Bedingung nie zutraf und nach
   // einem Aus/An-Zyklus wieder exakt dieselbe Zahl erschien.
-  current.number = state.useNum ? randomDigits(state.digits) : "";
-  render();
+  rerollNumbers();
 });
 
 document.getElementById("digitSeg").addEventListener("click", (e) => {
@@ -314,8 +356,7 @@ document.getElementById("digitSeg").addEventListener("click", (e) => {
   state.digits = Number(b.dataset.d);
   for (const btn of e.currentTarget.querySelectorAll("button"))
     btn.setAttribute("aria-pressed", btn === b ? "true" : "false");
-  current.number = state.useNum ? randomDigits(state.digits) : "";
-  render();
+  rerollNumbers();
 });
 
 // ---------- Start ----------
