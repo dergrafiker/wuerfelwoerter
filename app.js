@@ -40,7 +40,7 @@ for (const arr of [NOMEN, VERBEN, ADJEKTIVE]) {
     }
   }
 }
-const NOUN_SET = new Set(NOMEN.map((w) => w.toLowerCase()));
+const NOUN_SET = new Set(NOMEN);
 
 // ---------- Grenzwerte ----------
 const MIN_WORDS = 3;
@@ -116,20 +116,10 @@ function render() {
   const tiles = document.getElementById("tiles");
   tiles.innerHTML = "";
   current.parts.forEach((w, i) => {
-    if (i > 0 && state.sep) addSep(tiles);
-    const t = document.createElement("span");
-    t.className = "tile" + (NOUN_SET.has(w.toLowerCase()) ? " noun" : "");
-    t.style.animationDelay = i * 60 + "ms";
-    t.textContent = w;
-    tiles.appendChild(t);
+    if (i > 0 && state.sep) addTile(tiles, "tile sep", state.sep, i);
+    addTile(tiles, NOUN_SET.has(w) ? "tile noun" : "tile", w, i);
   });
-  if (current.number) {
-    const t = document.createElement("span");
-    t.className = "tile num";
-    t.style.animationDelay = current.parts.length * 60 + "ms";
-    t.textContent = current.number;
-    tiles.appendChild(t);
-  }
+  if (current.number) addTile(tiles, "tile num", current.number, current.parts.length);
   document.getElementById("phraseOut").textContent = phraseString();
   renderMore();
   renderEntropy();
@@ -152,11 +142,13 @@ function renderMore() {
   });
 }
 
-function addSep(parent) {
-  const s = document.createElement("span");
-  s.className = "tile sep";
-  s.textContent = state.sep;
-  parent.appendChild(s);
+// Bei .tile.sep ist die Animation aus, dort wirkt die Verzoegerung nicht.
+function addTile(parent, className, text, index) {
+  const t = document.createElement("span");
+  t.className = className;
+  t.style.animationDelay = index * 60 + "ms";
+  t.textContent = text;
+  parent.appendChild(t);
 }
 
 const BITS_PER_WORD = Math.log2(POOL.length);
@@ -174,20 +166,12 @@ function renderEntropy() {
   const b = Math.round(bits * 10) / 10;
   document.getElementById("bitsVal").textContent = b.toLocaleString("de-DE");
 
-  let label, color;
-  if (bits < 45) {
-    label = "schwach";
-    color = "#C33B2C";
-  } else if (bits < 60) {
-    label = "brauchbar";
-    color = "#D9B95C";
-  } else if (bits < 80) {
-    label = "stark";
-    color = "#9DBBA6";
-  } else {
-    label = "sehr stark";
-    color = "#9DBBA6";
-  }
+  const [label, color] =
+    bits < 45
+      ? ["schwach", "#C33B2C"]
+      : bits < 60
+        ? ["brauchbar", "#D9B95C"]
+        : [bits < 80 ? "stark" : "sehr stark", "#9DBBA6"];
   const el = document.getElementById("entLabel");
   el.textContent = label;
   el.style.color = color;
@@ -272,7 +256,7 @@ function legacyCopy(node) {
 
 async function copyFrom(node) {
   // In unsicheren Kontexten fehlt navigator.clipboard komplett.
-  if (navigator.clipboard && navigator.clipboard.writeText) {
+  if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(node.textContent);
       return true;
@@ -311,20 +295,15 @@ document.getElementById("moreList").addEventListener("click", (e) => {
   if (btn) copyAndReport(btn, btn.previousElementSibling);
 });
 
-document.getElementById("wMinus").addEventListener("click", () => {
-  if (state.words > MIN_WORDS) {
-    state.words--;
-    syncWords();
-    roll();
-  }
-});
-document.getElementById("wPlus").addEventListener("click", () => {
-  if (state.words < MAX_WORDS) {
-    state.words++;
-    syncWords();
-    roll();
-  }
-});
+function stepWords(delta) {
+  const words = state.words + delta;
+  if (words < MIN_WORDS || words > MAX_WORDS) return;
+  state.words = words;
+  syncWords();
+  roll();
+}
+document.getElementById("wMinus").addEventListener("click", () => stepWords(-1));
+document.getElementById("wPlus").addEventListener("click", () => stepWords(1));
 
 // An den Grenzen wurden Klicks vorher kommentarlos verschluckt - der Button sah
 // aus wie immer und tat nichts. Jetzt ist er sichtbar deaktiviert.
