@@ -45,14 +45,49 @@ const NOUN_SET = new Set(NOMEN.map((w) => w.toLowerCase()));
 // ---------- Grenzwerte ----------
 const MIN_WORDS = 3;
 const MAX_WORDS = 10;
-// Aus dem Markup ablesen, damit eine zusaetzliche Ziffern-Schaltflaeche nicht
-// stillschweigend an der Entropieskala vorbeilaeuft.
-const MAX_DIGITS = Math.max(
-  ...Array.from(document.querySelectorAll("#digitSeg button"), (b) => Number(b.dataset.d))
-);
+// Aus dem Markup ablesen, damit ein laengeres Formatfeld nicht stillschweigend
+// an der Entropieskala vorbeilaeuft.
+const MAX_FORMAT_LEN = document.getElementById("fmtIn").maxLength;
+
+// ---------- Endung (Formatstring) ----------
+// Platzhalter wie bei FakerPHP numerify(): # = Ziffer 0-9, % = Ziffer 1-9.
+// Zusaetzlich ! = Sonderzeichen. \ macht das naechste Zeichen zu festem Text,
+// alles andere bleibt ebenfalls fester Text.
+const SPECIALS = "!#$%&*+=?@";
+const PLACEHOLDERS = new Map([
+  ["#", "0123456789"],
+  ["%", "123456789"],
+  ["!", SPECIALS],
+]);
+
+// Liefert je Zeichen entweder { text } (fest) oder { chars } (gewuerfelt).
+function parseFormat(fmt) {
+  const chars = Array.from(fmt); // Array.from, damit Emoji nicht zerfallen
+  const tokens = [];
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i];
+    if (c === "\\" && i + 1 < chars.length) tokens.push({ text: chars[++i] });
+    else if (PLACEHOLDERS.has(c)) tokens.push({ chars: PLACEHOLDERS.get(c) });
+    else tokens.push({ text: c });
+  }
+  return tokens;
+}
+
+function randomSuffix() {
+  return parseFormat(state.fmt)
+    .map((t) => (t.chars ? t.chars[randInt(t.chars.length)] : t.text))
+    .join("");
+}
+
+function suffixBits() {
+  return parseFormat(state.fmt).reduce(
+    (sum, t) => sum + (t.chars ? Math.log2(t.chars.length) : 0),
+    0
+  );
+}
 
 // ---------- Zustand ----------
-const state = { words: 5, sep: "-", useNum: true, digits: 2 };
+const state = { words: 5, sep: "-", fmt: "!##" };
 // Mehrere Vorschlaege auf einmal; der erste wird gross mit Kacheln gezeigt.
 const PHRASE_COUNT = 10;
 let phrases = [];
@@ -78,17 +113,11 @@ function randInt(max) {
   return x % max;
 }
 
-function randomDigits(count) {
-  let out = "";
-  for (let i = 0; i < count; i++) out += randInt(10);
-  return out;
-}
-
 // ---------- Generieren ----------
 function newPhrase() {
   const parts = [];
   for (let i = 0; i < state.words; i++) parts.push(POOL[randInt(POOL.length)]);
-  return { parts, number: state.useNum ? randomDigits(state.digits) : "" };
+  return { parts, suffix: randomSuffix() };
 }
 
 function roll() {
@@ -96,16 +125,15 @@ function roll() {
   render();
 }
 
-// Beim An-/Ausschalten oder Aendern der Ziffernzahl alle Zahlen neu wuerfeln.
-function rerollNumbers() {
-  for (const p of phrases) p.number = state.useNum ? randomDigits(state.digits) : "";
+// Bei geaendertem Format nur die Endungen neu wuerfeln, die Woerter bleiben.
+function rerollSuffixes() {
+  for (const p of phrases) p.suffix = randomSuffix();
   render();
 }
 
+// Endung haengt ohne Trennzeichen direkt am letzten Wort.
 function phraseString(p = phrases[0]) {
-  let s = p.parts.join(state.sep);
-  if (state.useNum && p.number) s += state.sep + p.number;
-  return s;
+  return p.parts.join(state.sep) + p.suffix;
 }
 
 // ---------- Anzeige ----------
@@ -121,12 +149,11 @@ function render() {
     t.textContent = w;
     tiles.appendChild(t);
   });
-  if (state.useNum && current.number) {
-    if (state.sep) addSep(tiles);
+  if (current.suffix) {
     const t = document.createElement("span");
     t.className = "tile num";
     t.style.animationDelay = current.parts.length * 60 + "ms";
-    t.textContent = current.number;
+    t.textContent = current.suffix;
     tiles.appendChild(t);
   }
   document.getElementById("phraseOut").textContent = phraseString();
@@ -159,15 +186,17 @@ function addSep(parent) {
 }
 
 const BITS_PER_WORD = Math.log2(POOL.length);
-const BITS_PER_DIGIT = Math.log2(10);
+// Groesster Platzhalter-Zeichenvorrat = meiste Bits pro Formatzeichen.
+const MAX_BITS_PER_FORMAT_CHAR = Math.log2(
+  Math.max(...Array.from(PLACEHOLDERS.values(), (s) => s.length))
+);
 // Obergrenze der Skala: was die Bedienelemente ueberhaupt hergeben. Vorher stand
 // hier fest 110, das echte Maximum liegt aber darueber - die letzten Stufen
 // zeigten deshalb keinen Fortschritt mehr.
-const MAX_BITS = MAX_WORDS * BITS_PER_WORD + MAX_DIGITS * BITS_PER_DIGIT;
+const MAX_BITS = MAX_WORDS * BITS_PER_WORD + MAX_FORMAT_LEN * MAX_BITS_PER_FORMAT_CHAR;
 
 function renderEntropy() {
-  let bits = state.words * BITS_PER_WORD;
-  if (state.useNum) bits += state.digits * BITS_PER_DIGIT;
+  const bits = state.words * BITS_PER_WORD + suffixBits();
   const b = Math.round(bits * 10) / 10;
   document.getElementById("bitsVal").textContent = b.toLocaleString("de-DE");
 
@@ -340,26 +369,25 @@ document.getElementById("sepSeg").addEventListener("click", (e) => {
   render();
 });
 
-document.getElementById("numSwitch").addEventListener("click", (e) => {
-  state.useNum = !state.useNum;
-  e.currentTarget.setAttribute("aria-checked", String(state.useNum));
-  document.getElementById("numState").textContent = state.useNum ? "an" : "aus";
-  // Beim Ausschalten verwerfen, beim Einschalten frisch wuerfeln. Vorher wurde
-  // die Zahl nie geleert, wodurch die alte Bedingung nie zutraf und nach
-  // einem Aus/An-Zyklus wieder exakt dieselbe Zahl erschien.
-  rerollNumbers();
-});
+function setFormat(fmt) {
+  state.fmt = fmt;
+  for (const btn of document.querySelectorAll("#fmtSeg button"))
+    btn.setAttribute("aria-pressed", btn.dataset.fmt === fmt ? "true" : "false");
+  rerollSuffixes();
+}
 
-document.getElementById("digitSeg").addEventListener("click", (e) => {
+document.getElementById("fmtIn").addEventListener("input", (e) => setFormat(e.target.value));
+
+document.getElementById("fmtSeg").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
-  state.digits = Number(b.dataset.d);
-  for (const btn of e.currentTarget.querySelectorAll("button"))
-    btn.setAttribute("aria-pressed", btn === b ? "true" : "false");
-  rerollNumbers();
+  document.getElementById("fmtIn").value = b.dataset.fmt;
+  setFormat(b.dataset.fmt);
 });
 
 // ---------- Start ----------
 document.getElementById("poolSize").textContent = POOL.length.toLocaleString("de-DE");
+document.getElementById("specials").textContent = SPECIALS;
+document.getElementById("fmtIn").value = state.fmt;
 syncWords();
 roll();
