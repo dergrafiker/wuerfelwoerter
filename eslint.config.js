@@ -28,7 +28,7 @@ module.exports = [
     },
   },
   {
-    files: ["eslint.config.js"],
+    files: ["eslint.config.js", "test/**/*.js"],
     languageOptions: { sourceType: "commonjs", globals: globals.node },
   },
 ];
