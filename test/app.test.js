@@ -43,3 +43,11 @@ test("randInt lehnt max 0 ab", () => {
   const app = loadApp();
   assert.throws(() => app("randInt(0)"), { name: "RangeError" });
 });
+
+test("splitAtMax teilt am Limit in passenden und zu langen Teil", () => {
+  const app = loadApp();
+  assert.deepEqual([...app('splitAtMax("Adler-Bach!12", 10)')], ["Adler-Bach", "!12"]);
+  assert.deepEqual([...app('splitAtMax("Adler", 10)')], ["Adler", ""]);
+  // Emoji aus der Endung zaehlt als ein Zeichen und wird nicht zerteilt.
+  assert.deepEqual([...app('splitAtMax("ab\\u{1F600}c", 3)')], ["ab\u{1F600}", "c"]);
+});

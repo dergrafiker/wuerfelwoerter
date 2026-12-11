@@ -273,6 +273,9 @@ h1 .cap{color:var(--gold)}
   text-align:center;
 }
 .ctl.wide{grid-column:1/-1}
+.phrase-out .fit,.more-phrase .fit{color:#8FE39B}
+/* Unterwellung zusaetzlich zur Farbe: Rot/Gruen allein ist bei Farbsehschwaeche nicht unterscheidbar. */
+.phrase-out .over,.more-phrase .over{color:#FF7B6B;text-decoration:underline wavy}
 .fmt-in{font-family:var(--font-mono);font-size:.95rem;background:rgba(0,0,0,.28);color:var(--ivory);border:1px solid rgba(243,238,225,.2);border-radius:9px;padding:.45rem .7rem;width:9rem}
 
 /* ---------- Entropy ---------- */
@@ -388,6 +391,11 @@ h1 .cap{color:var(--gold)}
       <button data-fmt="" aria-pressed="false">keine</button>
     </div>
     <p class="ent-note" id="fmtHint"># Ziffer · % Ziffer 1–9 · ! Sonderzeichen (!#$%&amp;*+=?@) · \ macht das nächste Zeichen zu festem Text. Die Endung hängt ohne Trennzeichen am letzten Wort.</p>
+  </div>
+  <div class="ctl">
+    <label for="maxIn">Maximallänge</label>
+    <input class="fmt-in" id="maxIn" type="number" min="1" placeholder="keine" aria-describedby="maxHint">
+    <p class="ent-note" id="maxHint">Optional. Zeichen bis zur Grenze grün, alles darüber rot.</p>
   </div>
 </div>
 
